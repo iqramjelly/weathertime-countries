@@ -1,0 +1,742 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>WeatherTime — Every Country on Earth</title>
+<link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Inter:wght@300;400;500;600&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg: #080b10;
+    --surface: #0e1420;
+    --surface2: #141b28;
+    --border: #1e2a3d;
+    --text: #e8edf5;
+    --muted: #5a6a82;
+    --accent: #3d8ef0;
+    --cold: #60b3f7;
+    --warm: #f5a623;
+    --hot: #f55c23;
+    --freeze: #a78bfa;
+    --mild: #4ade80;
+  }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Inter', sans-serif;
+    min-height: 100vh;
+  }
+
+  header {
+    position: sticky;
+    top: 0;
+    z-index: 100;
+    background: rgba(8, 11, 16, 0.92);
+    backdrop-filter: blur(20px);
+    border-bottom: 1px solid var(--border);
+    padding: 16px 24px;
+    display: flex;
+    align-items: center;
+    gap: 20px;
+    flex-wrap: wrap;
+  }
+
+  .logo {
+    font-family: 'Space Mono', monospace;
+    font-size: 22px;
+    font-weight: 700;
+    letter-spacing: -0.5px;
+    color: var(--text);
+    white-space: nowrap;
+  }
+
+  .logo span {
+    color: var(--accent);
+  }
+
+  .controls {
+    display: flex;
+    gap: 10px;
+    flex: 1;
+    flex-wrap: wrap;
+    align-items: center;
+  }
+
+  .search-box {
+    flex: 1;
+    min-width: 200px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 8px 14px;
+    color: var(--text);
+    font-family: 'Inter', sans-serif;
+    font-size: 14px;
+    outline: none;
+    transition: border-color 0.2s;
+  }
+  .search-box:focus { border-color: var(--accent); }
+  .search-box::placeholder { color: var(--muted); }
+
+  .region-filter {
+    display: flex;
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+
+  .region-btn {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 6px 12px;
+    color: var(--muted);
+    font-size: 12px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: all 0.15s;
+    white-space: nowrap;
+  }
+  .region-btn:hover { border-color: var(--accent); color: var(--text); }
+  .region-btn.active { background: var(--accent); border-color: var(--accent); color: #fff; }
+
+  .unit-toggle {
+    display: flex;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    overflow: hidden;
+  }
+  .unit-btn {
+    padding: 7px 12px;
+    cursor: pointer;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--muted);
+    border: none;
+    background: transparent;
+    transition: all 0.15s;
+  }
+  .unit-btn.active { background: var(--accent); color: #fff; }
+
+  .stats-bar {
+    padding: 10px 24px;
+    font-size: 12px;
+    color: var(--muted);
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    gap: 20px;
+    flex-wrap: wrap;
+  }
+  .stats-bar strong { color: var(--text); }
+
+  .loading-bar {
+    height: 2px;
+    background: var(--border);
+    position: relative;
+    overflow: hidden;
+  }
+  .loading-bar::after {
+    content: '';
+    position: absolute;
+    left: -50%;
+    width: 50%;
+    height: 100%;
+    background: linear-gradient(90deg, transparent, var(--accent), transparent);
+    animation: slide 1.2s infinite;
+  }
+  @keyframes slide { to { left: 150%; } }
+  .loading-bar.done { display: none; }
+
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+    gap: 12px;
+    padding: 16px 20px;
+  }
+
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 16px;
+    transition: border-color 0.2s, transform 0.15s;
+    position: relative;
+    overflow: hidden;
+  }
+  .card:hover { border-color: #2a3a56; transform: translateY(-1px); }
+
+  .card-top {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    margin-bottom: 10px;
+  }
+
+  .country-info {}
+  .flag-name {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    margin-bottom: 3px;
+  }
+  .flag { font-size: 22px; line-height: 1; }
+  .country-name {
+    font-size: 15px;
+    font-weight: 600;
+    color: var(--text);
+    line-height: 1.2;
+  }
+  .capital-name {
+    font-size: 11px;
+    color: var(--muted);
+    font-weight: 400;
+  }
+
+  .clock-block {
+    text-align: right;
+  }
+  .clock {
+    font-family: 'Space Mono', monospace;
+    font-size: 18px;
+    font-weight: 700;
+    color: var(--text);
+    letter-spacing: 1px;
+  }
+  .date-str {
+    font-size: 10px;
+    color: var(--muted);
+    margin-top: 2px;
+  }
+
+  .weather-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding-top: 10px;
+    border-top: 1px solid var(--border);
+  }
+
+  .temp-main {
+    font-size: 28px;
+    font-weight: 300;
+    line-height: 1;
+  }
+  .temp-secondary {
+    font-size: 11px;
+    color: var(--muted);
+    margin-top: 3px;
+  }
+
+  .weather-details {
+    text-align: right;
+  }
+  .condition {
+    font-size: 12px;
+    color: var(--text);
+    font-weight: 500;
+    margin-bottom: 3px;
+  }
+  .meta {
+    font-size: 10px;
+    color: var(--muted);
+  }
+
+  .weather-icon {
+    font-size: 32px;
+    position: absolute;
+    bottom: 12px;
+    left: 50%;
+    transform: translateX(-50%);
+    opacity: 0.15;
+    pointer-events: none;
+  }
+
+  .skeleton {
+    background: linear-gradient(90deg, var(--surface2) 25%, var(--border) 50%, var(--surface2) 75%);
+    background-size: 200% 100%;
+    animation: shimmer 1.5s infinite;
+    border-radius: 4px;
+    height: 14px;
+  }
+  @keyframes shimmer { to { background-position: -200% 0; } }
+
+  .no-results {
+    grid-column: 1 / -1;
+    text-align: center;
+    padding: 60px 20px;
+    color: var(--muted);
+    font-size: 16px;
+  }
+
+  /* temp color classes */
+  .freeze { color: var(--freeze); }
+  .cold   { color: var(--cold); }
+  .mild   { color: var(--mild); }
+  .warm   { color: var(--warm); }
+  .hot    { color: var(--hot); }
+
+  footer {
+    text-align: center;
+    padding: 30px;
+    color: var(--muted);
+    font-size: 12px;
+    border-top: 1px solid var(--border);
+    margin-top: 20px;
+  }
+  footer a { color: var(--accent); text-decoration: none; }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">Weather<span>Time</span></div>
+  <div class="controls">
+    <input class="search-box" type="text" id="search" placeholder="Search country or capital…" autocomplete="off">
+    <div class="region-filter" id="regionFilter">
+      <button class="region-btn active" data-region="all">All</button>
+      <button class="region-btn" data-region="Americas">Americas</button>
+      <button class="region-btn" data-region="Europe">Europe</button>
+      <button class="region-btn" data-region="Africa">Africa</button>
+      <button class="region-btn" data-region="Asia">Asia</button>
+      <button class="region-btn" data-region="Oceania">Oceania</button>
+    </div>
+    <div class="unit-toggle">
+      <button class="unit-btn active" id="btnC" onclick="setUnit('C')">°C</button>
+      <button class="unit-btn" id="btnF" onclick="setUnit('F')">°F</button>
+    </div>
+  </div>
+</header>
+
+<div class="stats-bar" id="statsBar">
+  Loading weather for all countries…
+</div>
+<div class="loading-bar" id="loadingBar"></div>
+
+<div class="grid" id="grid"></div>
+
+<footer>
+  Weather from <a href="https://open-meteo.com" target="_blank">Open-Meteo</a> · Updated live ·
+  <span id="footerCount"></span>
+</footer>
+
+<script>
+const COUNTRIES = [
+  // Americas
+  {country:"United States",capital:"Washington D.C.",lat:38.9,lon:-77.0,tz:"America/New_York",cc:"US",region:"Americas"},
+  {country:"Canada",capital:"Ottawa",lat:45.4,lon:-75.7,tz:"America/Toronto",cc:"CA",region:"Americas"},
+  {country:"Mexico",capital:"Mexico City",lat:19.4,lon:-99.1,tz:"America/Mexico_City",cc:"MX",region:"Americas"},
+  {country:"Brazil",capital:"Brasília",lat:-15.8,lon:-47.9,tz:"America/Sao_Paulo",cc:"BR",region:"Americas"},
+  {country:"Argentina",capital:"Buenos Aires",lat:-34.6,lon:-58.4,tz:"America/Argentina/Buenos_Aires",cc:"AR",region:"Americas"},
+  {country:"Colombia",capital:"Bogotá",lat:4.7,lon:-74.1,tz:"America/Bogota",cc:"CO",region:"Americas"},
+  {country:"Chile",capital:"Santiago",lat:-33.5,lon:-70.7,tz:"America/Santiago",cc:"CL",region:"Americas"},
+  {country:"Peru",capital:"Lima",lat:-12.1,lon:-77.0,tz:"America/Lima",cc:"PE",region:"Americas"},
+  {country:"Venezuela",capital:"Caracas",lat:10.5,lon:-66.9,tz:"America/Caracas",cc:"VE",region:"Americas"},
+  {country:"Ecuador",capital:"Quito",lat:-0.2,lon:-78.5,tz:"America/Guayaquil",cc:"EC",region:"Americas"},
+  {country:"Bolivia",capital:"Sucre",lat:-19.0,lon:-65.3,tz:"America/La_Paz",cc:"BO",region:"Americas"},
+  {country:"Paraguay",capital:"Asunción",lat:-25.3,lon:-57.6,tz:"America/Asuncion",cc:"PY",region:"Americas"},
+  {country:"Uruguay",capital:"Montevideo",lat:-34.9,lon:-56.2,tz:"America/Montevideo",cc:"UY",region:"Americas"},
+  {country:"Guyana",capital:"Georgetown",lat:6.8,lon:-58.2,tz:"America/Guyana",cc:"GY",region:"Americas"},
+  {country:"Suriname",capital:"Paramaribo",lat:5.9,lon:-55.2,tz:"America/Paramaribo",cc:"SR",region:"Americas"},
+  {country:"Trinidad & Tobago",capital:"Port of Spain",lat:10.7,lon:-61.5,tz:"America/Port_of_Spain",cc:"TT",region:"Americas"},
+  {country:"Cuba",capital:"Havana",lat:23.1,lon:-82.4,tz:"America/Havana",cc:"CU",region:"Americas"},
+  {country:"Jamaica",capital:"Kingston",lat:18.0,lon:-76.8,tz:"America/Jamaica",cc:"JM",region:"Americas"},
+  {country:"Haiti",capital:"Port-au-Prince",lat:18.5,lon:-72.3,tz:"America/Port-au-Prince",cc:"HT",region:"Americas"},
+  {country:"Dominican Republic",capital:"Santo Domingo",lat:18.5,lon:-69.9,tz:"America/Santo_Domingo",cc:"DO",region:"Americas"},
+  {country:"Guatemala",capital:"Guatemala City",lat:14.6,lon:-90.5,tz:"America/Guatemala",cc:"GT",region:"Americas"},
+  {country:"Honduras",capital:"Tegucigalpa",lat:14.1,lon:-87.2,tz:"America/Tegucigalpa",cc:"HN",region:"Americas"},
+  {country:"El Salvador",capital:"San Salvador",lat:13.7,lon:-89.2,tz:"America/El_Salvador",cc:"SV",region:"Americas"},
+  {country:"Nicaragua",capital:"Managua",lat:12.1,lon:-86.3,tz:"America/Managua",cc:"NI",region:"Americas"},
+  {country:"Costa Rica",capital:"San José",lat:9.9,lon:-84.1,tz:"America/Costa_Rica",cc:"CR",region:"Americas"},
+  {country:"Panama",capital:"Panama City",lat:9.0,lon:-79.5,tz:"America/Panama",cc:"PA",region:"Americas"},
+  {country:"Belize",capital:"Belmopan",lat:17.3,lon:-88.8,tz:"America/Belize",cc:"BZ",region:"Americas"},
+  {country:"Barbados",capital:"Bridgetown",lat:13.1,lon:-59.6,tz:"America/Barbados",cc:"BB",region:"Americas"},
+  {country:"Bahamas",capital:"Nassau",lat:25.0,lon:-77.4,tz:"America/Nassau",cc:"BS",region:"Americas"},
+  {country:"Antigua & Barbuda",capital:"St. John's",lat:17.1,lon:-61.8,tz:"America/Antigua",cc:"AG",region:"Americas"},
+  {country:"Dominica",capital:"Roseau",lat:15.3,lon:-61.4,tz:"America/Dominica",cc:"DM",region:"Americas"},
+  {country:"Grenada",capital:"St. George's",lat:12.1,lon:-61.7,tz:"America/Grenada",cc:"GD",region:"Americas"},
+  {country:"Saint Kitts & Nevis",capital:"Basseterre",lat:17.3,lon:-62.7,tz:"America/St_Kitts",cc:"KN",region:"Americas"},
+  {country:"Saint Lucia",capital:"Castries",lat:14.0,lon:-61.0,tz:"America/St_Lucia",cc:"LC",region:"Americas"},
+  {country:"Saint Vincent",capital:"Kingstown",lat:13.2,lon:-61.2,tz:"America/St_Vincent",cc:"VC",region:"Americas"},
+
+  // Europe
+  {country:"United Kingdom",capital:"London",lat:51.5,lon:-0.1,tz:"Europe/London",cc:"GB",region:"Europe"},
+  {country:"France",capital:"Paris",lat:48.9,lon:2.3,tz:"Europe/Paris",cc:"FR",region:"Europe"},
+  {country:"Germany",capital:"Berlin",lat:52.5,lon:13.4,tz:"Europe/Berlin",cc:"DE",region:"Europe"},
+  {country:"Italy",capital:"Rome",lat:41.9,lon:12.5,tz:"Europe/Rome",cc:"IT",region:"Europe"},
+  {country:"Spain",capital:"Madrid",lat:40.4,lon:-3.7,tz:"Europe/Madrid",cc:"ES",region:"Europe"},
+  {country:"Portugal",capital:"Lisbon",lat:38.7,lon:-9.1,tz:"Europe/Lisbon",cc:"PT",region:"Europe"},
+  {country:"Netherlands",capital:"Amsterdam",lat:52.4,lon:4.9,tz:"Europe/Amsterdam",cc:"NL",region:"Europe"},
+  {country:"Belgium",capital:"Brussels",lat:50.8,lon:4.4,tz:"Europe/Brussels",cc:"BE",region:"Europe"},
+  {country:"Switzerland",capital:"Bern",lat:46.9,lon:7.4,tz:"Europe/Zurich",cc:"CH",region:"Europe"},
+  {country:"Austria",capital:"Vienna",lat:48.2,lon:16.4,tz:"Europe/Vienna",cc:"AT",region:"Europe"},
+  {country:"Sweden",capital:"Stockholm",lat:59.3,lon:18.1,tz:"Europe/Stockholm",cc:"SE",region:"Europe"},
+  {country:"Norway",capital:"Oslo",lat:59.9,lon:10.8,tz:"Europe/Oslo",cc:"NO",region:"Europe"},
+  {country:"Denmark",capital:"Copenhagen",lat:55.7,lon:12.6,tz:"Europe/Copenhagen",cc:"DK",region:"Europe"},
+  {country:"Finland",capital:"Helsinki",lat:60.2,lon:25.0,tz:"Europe/Helsinki",cc:"FI",region:"Europe"},
+  {country:"Iceland",capital:"Reykjavik",lat:64.1,lon:-21.9,tz:"Atlantic/Reykjavik",cc:"IS",region:"Europe"},
+  {country:"Ireland",capital:"Dublin",lat:53.3,lon:-6.3,tz:"Europe/Dublin",cc:"IE",region:"Europe"},
+  {country:"Poland",capital:"Warsaw",lat:52.2,lon:21.0,tz:"Europe/Warsaw",cc:"PL",region:"Europe"},
+  {country:"Czech Republic",capital:"Prague",lat:50.1,lon:14.4,tz:"Europe/Prague",cc:"CZ",region:"Europe"},
+  {country:"Slovakia",capital:"Bratislava",lat:48.1,lon:17.1,tz:"Europe/Bratislava",cc:"SK",region:"Europe"},
+  {country:"Hungary",capital:"Budapest",lat:47.5,lon:19.0,tz:"Europe/Budapest",cc:"HU",region:"Europe"},
+  {country:"Romania",capital:"Bucharest",lat:44.4,lon:26.1,tz:"Europe/Bucharest",cc:"RO",region:"Europe"},
+  {country:"Bulgaria",capital:"Sofia",lat:42.7,lon:23.3,tz:"Europe/Sofia",cc:"BG",region:"Europe"},
+  {country:"Greece",capital:"Athens",lat:37.9,lon:23.7,tz:"Europe/Athens",cc:"GR",region:"Europe"},
+  {country:"Croatia",capital:"Zagreb",lat:45.8,lon:16.0,tz:"Europe/Zagreb",cc:"HR",region:"Europe"},
+  {country:"Serbia",capital:"Belgrade",lat:44.8,lon:20.5,tz:"Europe/Belgrade",cc:"RS",region:"Europe"},
+  {country:"Bosnia",capital:"Sarajevo",lat:43.9,lon:17.7,tz:"Europe/Sarajevo",cc:"BA",region:"Europe"},
+  {country:"Slovenia",capital:"Ljubljana",lat:46.1,lon:14.5,tz:"Europe/Ljubljana",cc:"SI",region:"Europe"},
+  {country:"Albania",capital:"Tirana",lat:41.3,lon:19.8,tz:"Europe/Tirane",cc:"AL",region:"Europe"},
+  {country:"North Macedonia",capital:"Skopje",lat:42.0,lon:21.4,tz:"Europe/Skopje",cc:"MK",region:"Europe"},
+  {country:"Montenegro",capital:"Podgorica",lat:42.4,lon:19.3,tz:"Europe/Podgorica",cc:"ME",region:"Europe"},
+  {country:"Kosovo",capital:"Pristina",lat:42.7,lon:21.2,tz:"Europe/Belgrade",cc:"XK",region:"Europe"},
+  {country:"Moldova",capital:"Chișinău",lat:47.0,lon:28.9,tz:"Europe/Chisinau",cc:"MD",region:"Europe"},
+  {country:"Ukraine",capital:"Kyiv",lat:50.5,lon:30.5,tz:"Europe/Kiev",cc:"UA",region:"Europe"},
+  {country:"Belarus",capital:"Minsk",lat:53.9,lon:27.6,tz:"Europe/Minsk",cc:"BY",region:"Europe"},
+  {country:"Lithuania",capital:"Vilnius",lat:54.7,lon:25.3,tz:"Europe/Vilnius",cc:"LT",region:"Europe"},
+  {country:"Latvia",capital:"Riga",lat:56.9,lon:24.1,tz:"Europe/Riga",cc:"LV",region:"Europe"},
+  {country:"Estonia",capital:"Tallinn",lat:59.4,lon:24.7,tz:"Europe/Tallinn",cc:"EE",region:"Europe"},
+  {country:"Luxembourg",capital:"Luxembourg",lat:49.6,lon:6.1,tz:"Europe/Luxembourg",cc:"LU",region:"Europe"},
+  {country:"Malta",capital:"Valletta",lat:35.9,lon:14.5,tz:"Europe/Malta",cc:"MT",region:"Europe"},
+  {country:"Cyprus",capital:"Nicosia",lat:35.2,lon:33.4,tz:"Asia/Nicosia",cc:"CY",region:"Europe"},
+  {country:"Russia",capital:"Moscow",lat:55.8,lon:37.6,tz:"Europe/Moscow",cc:"RU",region:"Europe"},
+
+  // Africa
+  {country:"Nigeria",capital:"Abuja",lat:9.1,lon:7.2,tz:"Africa/Lagos",cc:"NG",region:"Africa"},
+  {country:"Ethiopia",capital:"Addis Ababa",lat:9.0,lon:38.7,tz:"Africa/Addis_Ababa",cc:"ET",region:"Africa"},
+  {country:"Egypt",capital:"Cairo",lat:30.1,lon:31.2,tz:"Africa/Cairo",cc:"EG",region:"Africa"},
+  {country:"DR Congo",capital:"Kinshasa",lat:-4.3,lon:15.3,tz:"Africa/Kinshasa",cc:"CD",region:"Africa"},
+  {country:"Tanzania",capital:"Dodoma",lat:-6.2,lon:35.7,tz:"Africa/Dar_es_Salaam",cc:"TZ",region:"Africa"},
+  {country:"Kenya",capital:"Nairobi",lat:-1.3,lon:36.8,tz:"Africa/Nairobi",cc:"KE",region:"Africa"},
+  {country:"South Africa",capital:"Pretoria",lat:-25.7,lon:28.2,tz:"Africa/Johannesburg",cc:"ZA",region:"Africa"},
+  {country:"Uganda",capital:"Kampala",lat:0.3,lon:32.6,tz:"Africa/Kampala",cc:"UG",region:"Africa"},
+  {country:"Algeria",capital:"Algiers",lat:36.7,lon:3.1,tz:"Africa/Algiers",cc:"DZ",region:"Africa"},
+  {country:"Sudan",capital:"Khartoum",lat:15.6,lon:32.5,tz:"Africa/Khartoum",cc:"SD",region:"Africa"},
+  {country:"Morocco",capital:"Rabat",lat:34.0,lon:-6.8,tz:"Africa/Casablanca",cc:"MA",region:"Africa"},
+  {country:"Angola",capital:"Luanda",lat:-8.8,lon:13.2,tz:"Africa/Luanda",cc:"AO",region:"Africa"},
+  {country:"Mozambique",capital:"Maputo",lat:-25.9,lon:32.6,tz:"Africa/Maputo",cc:"MZ",region:"Africa"},
+  {country:"Ghana",capital:"Accra",lat:5.6,lon:-0.2,tz:"Africa/Accra",cc:"GH",region:"Africa"},
+  {country:"Madagascar",capital:"Antananarivo",lat:-18.9,lon:47.5,tz:"Indian/Antananarivo",cc:"MG",region:"Africa"},
+  {country:"Cameroon",capital:"Yaoundé",lat:3.9,lon:11.5,tz:"Africa/Douala",cc:"CM",region:"Africa"},
+  {country:"Côte d'Ivoire",capital:"Yamoussoukro",lat:6.8,lon:-5.3,tz:"Africa/Abidjan",cc:"CI",region:"Africa"},
+  {country:"Niger",capital:"Niamey",lat:13.5,lon:2.1,tz:"Africa/Niamey",cc:"NE",region:"Africa"},
+  {country:"Burkina Faso",capital:"Ouagadougou",lat:12.4,lon:-1.5,tz:"Africa/Ouagadougou",cc:"BF",region:"Africa"},
+  {country:"Mali",capital:"Bamako",lat:12.7,lon:-8.0,tz:"Africa/Bamako",cc:"ML",region:"Africa"},
+  {country:"Malawi",capital:"Lilongwe",lat:-13.9,lon:33.8,tz:"Africa/Blantyre",cc:"MW",region:"Africa"},
+  {country:"Zambia",capital:"Lusaka",lat:-15.4,lon:28.3,tz:"Africa/Lusaka",cc:"ZM",region:"Africa"},
+  {country:"Senegal",capital:"Dakar",lat:14.7,lon:-17.4,tz:"Africa/Dakar",cc:"SN",region:"Africa"},
+  {country:"Somalia",capital:"Mogadishu",lat:2.0,lon:45.3,tz:"Africa/Mogadishu",cc:"SO",region:"Africa"},
+  {country:"Zimbabwe",capital:"Harare",lat:-17.8,lon:31.1,tz:"Africa/Harare",cc:"ZW",region:"Africa"},
+  {country:"Guinea",capital:"Conakry",lat:9.5,lon:-13.7,tz:"Africa/Conakry",cc:"GN",region:"Africa"},
+  {country:"Rwanda",capital:"Kigali",lat:-1.9,lon:30.1,tz:"Africa/Kigali",cc:"RW",region:"Africa"},
+  {country:"Benin",capital:"Porto-Novo",lat:6.4,lon:2.6,tz:"Africa/Porto-Novo",cc:"BJ",region:"Africa"},
+  {country:"Burundi",capital:"Gitega",lat:-3.4,lon:29.9,tz:"Africa/Bujumbura",cc:"BI",region:"Africa"},
+  {country:"Tunisia",capital:"Tunis",lat:36.8,lon:10.2,tz:"Africa/Tunis",cc:"TN",region:"Africa"},
+  {country:"Togo",capital:"Lomé",lat:6.1,lon:1.2,tz:"Africa/Lome",cc:"TG",region:"Africa"},
+  {country:"Sierra Leone",capital:"Freetown",lat:8.5,lon:-13.2,tz:"Africa/Freetown",cc:"SL",region:"Africa"},
+  {country:"Libya",capital:"Tripoli",lat:32.9,lon:13.2,tz:"Africa/Tripoli",cc:"LY",region:"Africa"},
+  {country:"Congo",capital:"Brazzaville",lat:-4.3,lon:15.3,tz:"Africa/Brazzaville",cc:"CG",region:"Africa"},
+  {country:"Liberia",capital:"Monrovia",lat:6.3,lon:-10.8,tz:"Africa/Monrovia",cc:"LR",region:"Africa"},
+  {country:"Mauritania",capital:"Nouakchott",lat:18.1,lon:-16.0,tz:"Africa/Nouakchott",cc:"MR",region:"Africa"},
+  {country:"Eritrea",capital:"Asmara",lat:15.3,lon:38.9,tz:"Africa/Asmara",cc:"ER",region:"Africa"},
+  {country:"Namibia",capital:"Windhoek",lat:-22.6,lon:17.1,tz:"Africa/Windhoek",cc:"NA",region:"Africa"},
+  {country:"Gambia",capital:"Banjul",lat:13.5,lon:-16.6,tz:"Africa/Banjul",cc:"GM",region:"Africa"},
+  {country:"Botswana",capital:"Gaborone",lat:-24.7,lon:25.9,tz:"Africa/Gaborone",cc:"BW",region:"Africa"},
+  {country:"Gabon",capital:"Libreville",lat:0.4,lon:9.5,tz:"Africa/Libreville",cc:"GA",region:"Africa"},
+  {country:"Guinea-Bissau",capital:"Bissau",lat:11.9,lon:-15.6,tz:"Africa/Bissau",cc:"GW",region:"Africa"},
+  {country:"Lesotho",capital:"Maseru",lat:-29.3,lon:27.5,tz:"Africa/Maseru",cc:"LS",region:"Africa"},
+  {country:"Equatorial Guinea",capital:"Malabo",lat:3.7,lon:8.8,tz:"Africa/Malabo",cc:"GQ",region:"Africa"},
+  {country:"Mauritius",capital:"Port Louis",lat:-20.2,lon:57.5,tz:"Indian/Mauritius",cc:"MU",region:"Africa"},
+  {country:"Eswatini",capital:"Mbabane",lat:-26.3,lon:31.1,tz:"Africa/Mbabane",cc:"SZ",region:"Africa"},
+  {country:"Djibouti",capital:"Djibouti",lat:11.6,lon:43.1,tz:"Africa/Djibouti",cc:"DJ",region:"Africa"},
+  {country:"Comoros",capital:"Moroni",lat:-11.7,lon:43.2,tz:"Indian/Comoro",cc:"KM",region:"Africa"},
+  {country:"Cape Verde",capital:"Praia",lat:14.9,lon:-23.5,tz:"Atlantic/Cape_Verde",cc:"CV",region:"Africa"},
+  {country:"Sao Tome & Principe",capital:"São Tomé",lat:0.3,lon:6.7,tz:"Africa/Sao_Tome",cc:"ST",region:"Africa"},
+  {country:"Seychelles",capital:"Victoria",lat:-4.6,lon:55.5,tz:"Indian/Mahe",cc:"SC",region:"Africa"},
+  {country:"Central African Rep.",capital:"Bangui",lat:4.4,lon:18.6,tz:"Africa/Bangui",cc:"CF",region:"Africa"},
+  {country:"Chad",capital:"N'Djamena",lat:12.1,lon:15.0,tz:"Africa/Ndjamena",cc:"TD",region:"Africa"},
+  {country:"South Sudan",capital:"Juba",lat:4.9,lon:31.6,tz:"Africa/Juba",cc:"SS",region:"Africa"},
+
+  // Asia
+  {country:"China",capital:"Beijing",lat:39.9,lon:116.4,tz:"Asia/Shanghai",cc:"CN",region:"Asia"},
+  {country:"India",capital:"New Delhi",lat:28.6,lon:77.2,tz:"Asia/Kolkata",cc:"IN",region:"Asia"},
+  {country:"Indonesia",capital:"Jakarta",lat:-6.2,lon:106.8,tz:"Asia/Jakarta",cc:"ID",region:"Asia"},
+  {country:"Pakistan",capital:"Islamabad",lat:33.7,lon:73.1,tz:"Asia/Karachi",cc:"PK",region:"Asia"},
+  {country:"Bangladesh",capital:"Dhaka",lat:23.7,lon:90.4,tz:"Asia/Dhaka",cc:"BD",region:"Asia"},
+  {country:"Japan",capital:"Tokyo",lat:35.7,lon:139.7,tz:"Asia/Tokyo",cc:"JP",region:"Asia"},
+  {country:"Philippines",capital:"Manila",lat:14.6,lon:121.0,tz:"Asia/Manila",cc:"PH",region:"Asia"},
+  {country:"Vietnam",capital:"Hanoi",lat:21.0,lon:105.8,tz:"Asia/Ho_Chi_Minh",cc:"VN",region:"Asia"},
+  {country:"Iran",capital:"Tehran",lat:35.7,lon:51.4,tz:"Asia/Tehran",cc:"IR",region:"Asia"},
+  {country:"Turkey",capital:"Ankara",lat:39.9,lon:32.9,tz:"Europe/Istanbul",cc:"TR",region:"Asia"},
+  {country:"Thailand",capital:"Bangkok",lat:13.8,lon:100.5,tz:"Asia/Bangkok",cc:"TH",region:"Asia"},
+  {country:"Myanmar",capital:"Naypyidaw",lat:19.7,lon:96.1,tz:"Asia/Rangoon",cc:"MM",region:"Asia"},
+  {country:"South Korea",capital:"Seoul",lat:37.6,lon:127.0,tz:"Asia/Seoul",cc:"KR",region:"Asia"},
+  {country:"Iraq",capital:"Baghdad",lat:33.3,lon:44.4,tz:"Asia/Baghdad",cc:"IQ",region:"Asia"},
+  {country:"Afghanistan",capital:"Kabul",lat:34.5,lon:69.2,tz:"Asia/Kabul",cc:"AF",region:"Asia"},
+  {country:"Saudi Arabia",capital:"Riyadh",lat:24.7,lon:46.7,tz:"Asia/Riyadh",cc:"SA",region:"Asia"},
+  {country:"Uzbekistan",capital:"Tashkent",lat:41.3,lon:69.3,tz:"Asia/Tashkent",cc:"UZ",region:"Asia"},
+  {country:"Malaysia",capital:"Kuala Lumpur",lat:3.1,lon:101.7,tz:"Asia/Kuala_Lumpur",cc:"MY",region:"Asia"},
+  {country:"Yemen",capital:"Sanaa",lat:15.4,lon:44.2,tz:"Asia/Aden",cc:"YE",region:"Asia"},
+  {country:"Nepal",capital:"Kathmandu",lat:27.7,lon:85.3,tz:"Asia/Kathmandu",cc:"NP",region:"Asia"},
+  {country:"North Korea",capital:"Pyongyang",lat:39.0,lon:125.8,tz:"Asia/Pyongyang",cc:"KP",region:"Asia"},
+  {country:"Sri Lanka",capital:"Sri Jayawardenepura",lat:6.9,lon:79.9,tz:"Asia/Colombo",cc:"LK",region:"Asia"},
+  {country:"Kazakhstan",capital:"Astana",lat:51.2,lon:71.5,tz:"Asia/Almaty",cc:"KZ",region:"Asia"},
+  {country:"Syria",capital:"Damascus",lat:33.5,lon:36.3,tz:"Asia/Damascus",cc:"SY",region:"Asia"},
+  {country:"Cambodia",capital:"Phnom Penh",lat:11.6,lon:104.9,tz:"Asia/Phnom_Penh",cc:"KH",region:"Asia"},
+  {country:"Jordan",capital:"Amman",lat:31.9,lon:35.9,tz:"Asia/Amman",cc:"JO",region:"Asia"},
+  {country:"Azerbaijan",capital:"Baku",lat:40.4,lon:49.9,tz:"Asia/Baku",cc:"AZ",region:"Asia"},
+  {country:"United Arab Emirates",capital:"Abu Dhabi",lat:24.5,lon:54.4,tz:"Asia/Dubai",cc:"AE",region:"Asia"},
+  {country:"Tajikistan",capital:"Dushanbe",lat:38.6,lon:68.8,tz:"Asia/Dushanbe",cc:"TJ",region:"Asia"},
+  {country:"Honduras",capital:"Tegucigalpa",lat:14.1,lon:-87.2,tz:"America/Tegucigalpa",cc:"HN",region:"Americas"},
+  {country:"Israel",capital:"Jerusalem",lat:31.8,lon:35.2,tz:"Asia/Jerusalem",cc:"IL",region:"Asia"},
+  {country:"Laos",capital:"Vientiane",lat:17.9,lon:102.6,tz:"Asia/Vientiane",cc:"LA",region:"Asia"},
+  {country:"Singapore",capital:"Singapore",lat:1.3,lon:103.8,tz:"Asia/Singapore",cc:"SG",region:"Asia"},
+  {country:"Lebanon",capital:"Beirut",lat:33.9,lon:35.5,tz:"Asia/Beirut",cc:"LB",region:"Asia"},
+  {country:"Kyrgyzstan",capital:"Bishkek",lat:42.9,lon:74.6,tz:"Asia/Bishkek",cc:"KG",region:"Asia"},
+  {country:"Turkmenistan",capital:"Ashgabat",lat:37.9,lon:58.4,tz:"Asia/Ashgabat",cc:"TM",region:"Asia"},
+  {country:"Palestine",capital:"Ramallah",lat:31.9,lon:35.2,tz:"Asia/Hebron",cc:"PS",region:"Asia"},
+  {country:"Oman",capital:"Muscat",lat:23.6,lon:58.6,tz:"Asia/Muscat",cc:"OM",region:"Asia"},
+  {country:"Kuwait",capital:"Kuwait City",lat:29.4,lon:47.9,tz:"Asia/Kuwait",cc:"KW",region:"Asia"},
+  {country:"Georgia",capital:"Tbilisi",lat:41.7,lon:44.8,tz:"Asia/Tbilisi",cc:"GE",region:"Asia"},
+  {country:"Mongolia",capital:"Ulaanbaatar",lat:47.9,lon:106.9,tz:"Asia/Ulaanbaatar",cc:"MN",region:"Asia"},
+  {country:"Armenia",capital:"Yerevan",lat:40.2,lon:44.5,tz:"Asia/Yerevan",cc:"AM",region:"Asia"},
+  {country:"Qatar",capital:"Doha",lat:25.3,lon:51.5,tz:"Asia/Qatar",cc:"QA",region:"Asia"},
+  {country:"Bahrain",capital:"Manama",lat:26.2,lon:50.6,tz:"Asia/Bahrain",cc:"BH",region:"Asia"},
+  {country:"East Timor",capital:"Dili",lat:-8.6,lon:125.6,tz:"Asia/Dili",cc:"TL",region:"Asia"},
+  {country:"Bhutan",capital:"Thimphu",lat:27.5,lon:89.6,tz:"Asia/Thimphu",cc:"BT",region:"Asia"},
+  {country:"Maldives",capital:"Malé",lat:4.2,lon:73.5,tz:"Indian/Maldives",cc:"MV",region:"Asia"},
+  {country:"Brunei",capital:"Bandar Seri Begawan",lat:4.9,lon:115.0,tz:"Asia/Brunei",cc:"BN",region:"Asia"},
+
+  // Oceania
+  {country:"Australia",capital:"Canberra",lat:-35.3,lon:149.1,tz:"Australia/Sydney",cc:"AU",region:"Oceania"},
+  {country:"New Zealand",capital:"Wellington",lat:-41.3,lon:174.8,tz:"Pacific/Auckland",cc:"NZ",region:"Oceania"},
+  {country:"Papua New Guinea",capital:"Port Moresby",lat:-9.5,lon:147.2,tz:"Pacific/Port_Moresby",cc:"PG",region:"Oceania"},
+  {country:"Fiji",capital:"Suva",lat:-18.1,lon:178.4,tz:"Pacific/Fiji",cc:"FJ",region:"Oceania"},
+  {country:"Solomon Islands",capital:"Honiara",lat:-9.4,lon:160.0,tz:"Pacific/Guadalcanal",cc:"SB",region:"Oceania"},
+  {country:"Vanuatu",capital:"Port Vila",lat:-17.7,lon:168.3,tz:"Pacific/Efate",cc:"VU",region:"Oceania"},
+  {country:"Samoa",capital:"Apia",lat:-13.8,lon:-172.0,tz:"Pacific/Apia",cc:"WS",region:"Oceania"},
+  {country:"Kiribati",capital:"South Tarawa",lat:1.3,lon:173.0,tz:"Pacific/Tarawa",cc:"KI",region:"Oceania"},
+  {country:"Tonga",capital:"Nuku'alofa",lat:-21.1,lon:-175.2,tz:"Pacific/Tongatapu",cc:"TO",region:"Oceania"},
+  {country:"Micronesia",capital:"Palikir",lat:6.9,lon:158.2,tz:"Pacific/Pohnpei",cc:"FM",region:"Oceania"},
+  {country:"Palau",capital:"Ngerulmud",lat:7.5,lon:134.6,tz:"Pacific/Palau",cc:"PW",region:"Oceania"},
+  {country:"Marshall Islands",capital:"Majuro",lat:7.1,lon:171.4,tz:"Pacific/Majuro",cc:"MH",region:"Oceania"},
+  {country:"Tuvalu",capital:"Funafuti",lat:-8.5,lon:179.2,tz:"Pacific/Funafuti",cc:"TV",region:"Oceania"},
+  {country:"Nauru",capital:"Yaren",lat:-0.5,lon:166.9,tz:"Pacific/Nauru",cc:"NR",region:"Oceania"},
+];
+
+// Remove duplicate Honduras entry
+const seen = new Set();
+const countries = COUNTRIES.filter(c => {
+  if (seen.has(c.country)) return false;
+  seen.add(c.country);
+  return true;
+});
+
+const WMO_CODES = {
+  0:'Clear Sky',1:'Mainly Clear',2:'Partly Cloudy',3:'Overcast',
+  45:'Fog',48:'Icy Fog',51:'Light Drizzle',53:'Drizzle',55:'Heavy Drizzle',
+  56:'Freezing Drizzle',57:'Heavy Freezing Drizzle',
+  61:'Light Rain',63:'Rain',65:'Heavy Rain',
+  66:'Freezing Rain',67:'Heavy Freezing Rain',
+  71:'Light Snow',73:'Snow',75:'Heavy Snow',77:'Snow Grains',
+  80:'Light Showers',81:'Showers',82:'Heavy Showers',
+  85:'Snow Showers',86:'Heavy Snow Showers',
+  95:'Thunderstorm',96:'Thunderstorm+Hail',99:'Severe Thunderstorm',
+};
+
+const WMO_ICON = {
+  0:'☀️',1:'🌤️',2:'⛅',3:'☁️',45:'🌫️',48:'🌫️',
+  51:'🌦️',53:'🌦️',55:'🌧️',56:'🌧️',57:'🌧️',
+  61:'🌧️',63:'🌧️',65:'🌧️',66:'🌨️',67:'🌨️',
+  71:'❄️',73:'❄️',75:'❄️',77:'❄️',
+  80:'🌦️',81:'🌧️',82:'⛈️',85:'❄️',86:'❄️',
+  95:'⛈️',96:'⛈️',99:'⛈️',
+};
+
+let weatherData = {};
+let unit = 'C';
+let activeRegion = 'all';
+let searchTerm = '';
+
+function ccToFlag(cc) {
+  if (!cc || cc.length !== 2) return '🌐';
+  try {
+    return String.fromCodePoint(...[...cc.toUpperCase()].map(c => 0x1F1E6 - 65 + c.charCodeAt(0)));
+  } catch { return '🌐'; }
+}
+
+function tempClass(c) {
+  if (c < 0) return 'freeze';
+  if (c < 10) return 'cold';
+  if (c < 22) return 'mild';
+  if (c < 32) return 'warm';
+  return 'hot';
+}
+
+function displayTemp(c) {
+  if (unit === 'C') return `${Math.round(c)}°C`;
+  return `${Math.round(c * 9/5 + 32)}°F`;
+}
+
+function getLocalTime(tz) {
+  try {
+    const now = new Date();
+    const opts = { timeZone: tz, hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false };
+    const dateOpts = { timeZone: tz, weekday: 'short', month: 'short', day: 'numeric' };
+    return {
+      time: now.toLocaleTimeString('en-US', opts),
+      date: now.toLocaleDateString('en-US', dateOpts),
+    };
+  } catch {
+    return { time: '--:--:--', date: '' };
+  }
+}
+
+function buildCard(c) {
+  const { time, date } = getLocalTime(c.tz);
+  const w = weatherData[c.country];
+  const flag = ccToFlag(c.cc);
+  let tempHtml = '<div class="skeleton" style="width:60px;height:28px;"></div>';
+  let condHtml = '<div class="skeleton" style="width:80px;height:12px;margin-bottom:4px;"></div>';
+  let metaHtml = '<div class="skeleton" style="width:60px;height:10px;"></div>';
+  let iconHtml = '';
+  if (w) {
+    const tClass = tempClass(w.temp);
+    tempHtml = `<div class="temp-main ${tClass}">${displayTemp(w.temp)}</div>
+                <div class="temp-secondary">${unit==='C'?Math.round(w.temp*9/5+32)+'°F':Math.round((w.temp-32)*5/9)+'°C'}</div>`;
+    condHtml = `<div class="condition">${WMO_CODES[w.code] || 'Unknown'}</div>`;
+    metaHtml = `<div class="meta">💧 ${w.humidity}% · 💨 ${w.wind} km/h</div>`;
+    iconHtml = `<div class="weather-icon">${WMO_ICON[w.code] || '🌡️'}</div>`;
+  }
+  return `
+    <div class="card" data-country="${c.country.toLowerCase()}" data-capital="${c.capital.toLowerCase()}" data-region="${c.region}">
+      ${iconHtml}
+      <div class="card-top">
+        <div class="country-info">
+          <div class="flag-name">
+            <span class="flag">${flag}</span>
+            <span class="country-name">${c.country}</span>
+          </div>
+          <div class="capital-name">${c.capital}</div>
+        </div>
+        <div class="clock-block">
+          <div class="clock" data-tz="${c.tz}">${time}</div>
+          <div class="date-str">${date}</div>
+        </div>
+      </div>
+      <div class="weather-row">
+        <div>${tempHtml}</div>
+        <div class="weather-details">${condHtml}${metaHtml}</div>
+      </div>
+    </div>`;
+}
+
+function renderGrid() {
+  const grid = document.getElementById('grid');
+  const filtered = countries.filter(c => {
+    if (activeRegion !== 'all' && c.region !== activeRegion) return false;
+    if (searchTerm) {
+      const q = searchTerm.toLowerCase();
+      return c.country.toLowerCase().includes(q) || c.capital.toLowerCase().includes(q);
+    }
+    return true;
+  });
+  if (filtered.length === 0) {
+    grid.innerHTML = '<div class="no-results">No countries match your search.</div>';
+    return;
+  }
+  grid.innerHTML = filtered.map(buildCard).join('');
+  updateStats(filtered.length);
+}
+
+function updateStats(showing) {
+  const loaded = Object.keys(weatherData).length;
+  const total = countries.length;
+  document.getElementById('statsBar').innerHTML =
+    `Showing <strong>${showing}</strong> of <strong>${total}</strong> countries ·
+     Weather loaded: <strong>${loaded}/${total}</strong> ·
+     <span style="color:var(--mild)">●</span> Clocks update live`;
+  document.getElementById('footerCount').textContent = `${total} countries · Open-Meteo free API`;
+}
+
+function setUnit(u) {
+  unit = u;
+  document.getElementById('btnC').classList.toggle('active', u==='C');
+  document.getElementById('btnF').classList.toggle('active', u==='F');
+  renderGrid();
+}
+
+// Clock tick
+function tickClocks() {
+  document.querySelectorAll('.clock[data-tz]').forEach(el => {
+    const tz = el.dataset.tz;
+    try {
+      el.textContent = new Date().toLocaleTimeString('en-US', {
+        timeZone: tz, hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false
+      });
+    } catch {}
+  });
+}
+setInterval(tickClocks, 1000);
+
+// Weather fetching — batch requests
+async function fetchWeatherBatch(batch) {
+  const params = batch.map(c =>
+    `latitude=${c.lat}&longitude=${c.lon}&current_weather=true&hourly=relative_humidity_2m&timezone=${encodeURIComponent(c.tz)}&forecast_days=1`
+  );
+  // Open-Meteo doesn't support true batch, so fetch in parallel
+  const promises = batch.map((c, i) =>
+    fetch(`https://api.open-meteo.com/v1/forecast?${params[i]}`)
+      .then(r => r.json())
+      .then(d => {
+        const cw = d.current_weather;
+        const hIdx = d.hourly?.time?.findIndex(t => t.startsWith(cw.time.substring(0,13))) ?? 0;
+        const humidity = d.hourly?.relative_humidity_2m?.[Math.max(0,hIdx)] ?? 0;
+        weatherData[c.country] = {
+          temp: cw.temperature,
+          code: cw.weathercode,
+          wind: Math.round(cw.windspeed),
+          humidity,
+        };
+      })
+      .catch(() => {})
+  );
+  await Promise.all(promises);
+}
+
+async function loadAllWeather() {
+  const CHUNK = 10;
+  for (let i = 0; i < countries.length; i += CHUNK) {
+    const batch = countries.slice(i, i + CHUNK);
+    await fetchWeatherBatch(batch);
+    renderGrid();
+  }
+  document.getElementById('loadingBar').classList.add('done');
+  renderGrid();
+}
+
+// Search + filter
+document.getElementById('search').addEventListener('input', e => {
+  searchTerm = e.target.value;
+  renderGrid();
+});
+
+document.getElementById('regionFilter').addEventListener('click', e => {
+  if (e.target.dataset.region) {
+    activeRegion = e.target.dataset.region;
+    document.querySelectorAll('.region-btn').forEach(b => b.classList.remove('active'));
+    e.target.classList.add('active');
+    renderGrid();
+  }
+});
+
+// Init
+renderGrid();
+loadAllWeather();
+</script>
+</body>
+</html>
